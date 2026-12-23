@@ -1069,18 +1069,14 @@ main {
   flex-shrink: 0;
 }
 .terms-card__content {
-  flex: 0 0 auto;
-  max-height: 14em;
+  flex: 1;
+  min-height: 0;
+  max-height: 9em;
   overflow: hidden;
   transition: max-height 0.4s ease;
 }
-
-/* Keep preview clean + consistent: show first 4 bullets initially */
-.terms-card:not(:hover) .terms-card__content li:nth-child(n + 5) {
-  display: none;
-}
 .terms-card:hover .terms-card__content {
-  max-height: 2000px;
+  max-height: 500px;
 }
 .terms-card ul {
   margin: 0;
@@ -1308,8 +1304,8 @@ main {
 }
 .footer__vara-img {
   display: block;
-  width: 52px;
-  height: 52px;
+  width: 3.75rem;
+  height: 3.75rem;
   object-fit: cover;
   border-radius: 50%;
 }
@@ -2114,8 +2110,8 @@ body.page-cart .nav__inner {
     position: relative;
   }
   .footer__vara-img {
-    width: 52px;
-    height: 52px;
+    width: 2.5rem;
+    height: 2.5rem;
   }
   .modal--fullscreen .modal__content {
     padding: 1rem;
