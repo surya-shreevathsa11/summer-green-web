@@ -1,16 +1,20 @@
 (function () {
   "use strict";
   var POST_LOGIN_REDIRECT_KEY = "summer-green-post-login";
+  var VaraApi = window.VaraApi;
 
-  var $ = function (sel) {
-    return document.querySelector(sel);
-  };
-  var $$ = function (sel) {
-    return document.querySelectorAll(sel);
-  };
+  var $ = function (sel) { return document.querySelector(sel); };
+  var $$ = function (sel) { return document.querySelectorAll(sel); };
 
   var serverCart = [];
-  var currentUser = null;
+  var cartSummary = {
+    totalPrice: 0,
+    lowerPayableTotal: null,
+    upperPayableTotal: null,
+    lowerPercent: null,
+    upperPercent: null,
+  };
+  var selectedPaymentPlan = null;
 
   function escapeHtml(s) {
     var div = document.createElement("div");
@@ -26,25 +30,9 @@
   }
 
   function showStep(stepId) {
-    $$(".cart-step").forEach(function (el) {
-      el.classList.add("cart-step--hidden");
-    });
+    $$(".cart-step").forEach(function (el) { el.classList.add("cart-step--hidden"); });
     var step = document.getElementById(stepId);
     if (step) step.classList.remove("cart-step--hidden");
-  }
-
-  function checkAuth(cb) {
-    fetch("/api/auth/status", { credentials: "same-origin" })
-      .then(function (res) {
-        return res.json();
-      })
-      .then(function (data) {
-        currentUser = data.loggedIn ? data.user : null;
-        if (cb) cb(currentUser);
-      })
-      .catch(function () {
-        if (cb) cb(null);
-      });
   }
 
   function updateNavCartCount(count) {
@@ -56,21 +44,22 @@
   }
 
   function fetchCart() {
-    return fetch("/api/booking/cart", { credentials: "same-origin" })
-      .then(function (res) {
-        if (res.status === 401) return { unauthorized: true };
-        return res.json().then(function (data) {
-          if (data.message && Array.isArray(data.message)) {
-            serverCart = data.message;
-          } else {
-            serverCart = [];
-          }
-          return { ok: res.ok, unauthorized: res.status === 401 };
-        });
+    return VaraApi.getGuestCartDetails()
+      .then(function (details) {
+        serverCart = (details && details.items) || [];
+        cartSummary = (details && details.summary) || cartSummary;
+        return { ok: true, unauthorized: false };
       })
-      .catch(function () {
+      .catch(function (err) {
         serverCart = [];
-        return { ok: false };
+        cartSummary = {
+          totalPrice: 0,
+          lowerPayableTotal: null,
+          upperPayableTotal: null,
+          lowerPercent: null,
+          upperPercent: null,
+        };
+        return { ok: false, unauthorized: !!(err && err.isAuthError), error: err };
       });
   }
 
@@ -84,123 +73,169 @@
     if (serverCart.length === 0) {
       if (emptyEl) emptyEl.style.display = "block";
       if (footerEl) footerEl.style.display = "none";
+      selectedPaymentPlan = null;
       updateNavCartCount(0);
       return;
     }
     if (emptyEl) emptyEl.style.display = "none";
     if (footerEl) footerEl.style.display = "block";
+
     var total = 0;
     serverCart.forEach(function (room) {
-      var price = room.price || 0;
+      var price = room.price || room.total || 0;
       total += price;
       var checkIn = formatDate(room.checkIn);
       var checkOut = formatDate(room.checkOut);
-      var adults =
-        room.adults != null
-          ? room.adults
-          : room.children && room.children.adults != null
-            ? room.children.adults
-            : 1;
-      var children =
-        room.children != null && typeof room.children === "number"
-          ? room.children
-          : room.children && room.children.children != null
-            ? room.children.children
-            : 0;
-      var roomName = room.roomId || "Room";
-      var breakdownHtml = "";
-      if (room.priceBreakdown && Array.isArray(room.priceBreakdown) && room.priceBreakdown.length > 0) {
-        breakdownHtml =
-          '<div class="cart__item-breakdown">' +
-          room.priceBreakdown
-            .map(function (row) {
-              var d = row.date != null ? formatDate(row.date) : "";
-              var p = row.price != null ? row.price : 0;
-              var r = row.reason ? escapeHtml(row.reason) : "";
-              return (
-                '<div class="cart__item-breakdown__row">' +
-                (d ? escapeHtml(d) + " — " : "") +
-                "₹" +   
-                p +
-                (r ? " (" + r + ")" : "") +
-                "</div>"
-              );
-            })
-            .join("") +
-          "</div>";
-      }
+      var adults = room.adults != null ? room.adults : 1;
+      var children = room.children != null ? room.children : 0;
+      var roomName = room.roomName || room.roomId || room.name || "Room";
+      var itemId = room.itemId || room.id || room.cartItemId || "";
+      var breakdown = Array.isArray(room.priceBreakdown) ? room.priceBreakdown : [];
+      var breakdownId = "breakdown-" + (room.itemId || room.roomId || Math.random().toString(36).slice(2));
+      var hasBreakdown = breakdown.length > 0;
+      var breakdownHtml = hasBreakdown
+        ? '<div class="cart__item-breakdown">' +
+          breakdown.map(function (row) {
+            var d = row.date != null ? formatDate(row.date) : "";
+            var p = row.price != null ? row.price : 0;
+            var r = row.reason ? escapeHtml(row.reason) : "";
+            return '<div class="cart__item-breakdown__row">' +
+              (d ? escapeHtml(d) + " - " : "") +
+              "INR " + p + (r ? " (" + r + ")" : "") +
+              "</div>";
+          }).join("") +
+          "</div>"
+        : "";
+
       var item = document.createElement("div");
       item.className = "cart__item";
       item.innerHTML =
-        '<div class="cart__item-info">' +
-        '<div class="cart__item-name">' +
-        escapeHtml(roomName) +
-        "</div>" +
-        '<div class="cart__item-meta">' +
-        checkIn +
-        " – " +
-        checkOut +
-        (adults || children
-          ? " · " +
-            adults +
-            " adult(s)" +
-            (children ? ", " + children + " kid(s)" : "")
-          : "") +
-        "</div>" +
-        '<div class="cart__item-price">' +
-        '₹' +
-        price +
-        " total</div>" +
-        breakdownHtml +
-        "</div>" +
-        '<button type="button" class="cart__item-remove cursor-target" data-remove data-room-id="' +
-        escapeHtml(room.roomId) +
-        '" data-check-in="' +
-        escapeHtml(checkIn) +
-        '" data-check-out="' +
-        escapeHtml(checkOut) +
-        '">Remove</button>';
+        '<div class="cart__item-card">' +
+          '<div class="cart__item-info">' +
+            '<div class="cart__item-name">' + escapeHtml(roomName) + "</div>" +
+            '<div class="cart__item-meta">' + checkIn + " to " + checkOut +
+              (adults || children ? " - " + adults + " adult(s)" + (children ? ", " + children + " kid(s)" : "") : "") +
+            "</div>" +
+            '<div class="cart__item-price">INR ' + price + "</div>" +
+            (hasBreakdown
+              ? '<button type="button" class="cart__details-toggle" data-toggle-breakdown="' + escapeHtml(breakdownId) + '">View detailed pricing</button>'
+              : "") +
+            (hasBreakdown
+              ? '<div id="' + escapeHtml(breakdownId) + '" class="cart__details-wrap" style="display:none;">' + breakdownHtml + "</div>"
+              : "") +
+          "</div>" +
+          '<button type="button" class="cart__item-remove cursor-target" aria-label="Remove room" title="Remove room" data-remove data-item-id="' + escapeHtml(String(itemId)) +
+          '" data-room-id="' + escapeHtml(room.roomId || "") + '" data-check-in="' + escapeHtml(checkIn) +
+          '" data-check-out="' + escapeHtml(checkOut) + '">✕</button>' +
+        "</div>";
       listEl.appendChild(item);
     });
+
     listEl.querySelectorAll("[data-remove]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var roomId = btn.getAttribute("data-room-id");
-        var checkIn = btn.getAttribute("data-check-in");
-        var checkOut = btn.getAttribute("data-check-out");
-        removeFromCart(roomId, checkIn, checkOut);
+        removeFromCart(
+          btn.getAttribute("data-item-id"),
+          btn.getAttribute("data-room-id"),
+          btn.getAttribute("data-check-in"),
+          btn.getAttribute("data-check-out")
+        );
       });
     });
-    if (totalEl) totalEl.textContent = "₹" + total;
+    listEl.querySelectorAll("[data-toggle-breakdown]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var targetId = btn.getAttribute("data-toggle-breakdown");
+        var el = targetId ? document.getElementById(targetId) : null;
+        if (!el) return;
+        var isHidden = el.style.display === "none";
+        el.style.display = isHidden ? "block" : "none";
+        btn.textContent = isHidden ? "Hide detailed pricing" : "View detailed pricing";
+      });
+    });
+    var totalFromBackend =
+      cartSummary && cartSummary.totalPrice != null
+        ? Number(cartSummary.totalPrice)
+        : total;
+    if (totalEl) totalEl.textContent = "INR " + totalFromBackend;
+    var payableEl = $("#cartPayableSummary");
+    if (payableEl) {
+      var lower = cartSummary && cartSummary.lowerPayableTotal != null ? Number(cartSummary.lowerPayableTotal) : null;
+      var upper = cartSummary && cartSummary.upperPayableTotal != null ? Number(cartSummary.upperPayableTotal) : null;
+      var lowerPct = cartSummary && cartSummary.lowerPercent != null ? Number(cartSummary.lowerPercent) : null;
+      var upperPct = cartSummary && cartSummary.upperPercent != null ? Number(cartSummary.upperPercent) : null;
+      if (lower != null || upper != null) {
+        payableEl.style.display = "block";
+        if (!selectedPaymentPlan && lower != null) {
+          selectedPaymentPlan = {
+            kind: "lower",
+            percent: lowerPct,
+            payableAmount: lower,
+            refundAvailable: false,
+            optionId: "standard",
+          };
+        }
+        var selectedLabel = selectedPaymentPlan
+          ? "Selected: " + (selectedPaymentPlan.percent != null ? selectedPaymentPlan.percent + "%" : "custom") +
+            " (" + (selectedPaymentPlan.refundAvailable ? "refundable" : "non-refundable") + ")"
+          : "Select a payment option";
+        payableEl.innerHTML =
+          '<div class="cart__payable-title">Estimated advance (pay after approval)</div>' +
+          '<div class="cart__payment-options">' +
+          (lower != null
+            ? '<label class="cart__payment-option"><input type="radio" name="cartPayOption" value="lower"' +
+              (selectedPaymentPlan && selectedPaymentPlan.kind === "lower" ? " checked" : "") +
+              '><span>Pay ' + (lowerPct != null ? lowerPct : "30") + '% (non-refundable) <strong>INR ' + lower + "</strong></span></label>"
+            : "") +
+          (upper != null
+            ? '<label class="cart__payment-option"><input type="radio" name="cartPayOption" value="upper"' +
+              (selectedPaymentPlan && selectedPaymentPlan.kind === "upper" ? " checked" : "") +
+              '><span>Pay ' + (upperPct != null ? upperPct : "50") + '% (refundable) <strong>INR ' + upper + "</strong></span></label>"
+            : "") +
+          '<div class="cart__payment-selected">' + escapeHtml(selectedLabel) + "</div>" +
+          "</div>";
+
+        payableEl.querySelectorAll('input[name="cartPayOption"]').forEach(function (input) {
+          input.addEventListener("change", function () {
+            if (input.value === "lower") {
+              selectedPaymentPlan = {
+                kind: "lower",
+                percent: lowerPct,
+                payableAmount: lower,
+                refundAvailable: false,
+                optionId: "standard",
+              };
+            } else if (input.value === "upper") {
+              selectedPaymentPlan = {
+                kind: "upper",
+                percent: upperPct,
+                payableAmount: upper,
+                refundAvailable: true,
+                optionId: "primary",
+              };
+            }
+            renderCartList();
+          });
+        });
+      } else {
+        payableEl.style.display = "none";
+        payableEl.innerHTML = "";
+        selectedPaymentPlan = null;
+      }
+    }
     updateNavCartCount(serverCart.length);
   }
 
-  function removeFromCart(roomId, checkIn, checkOut) {
-    fetch("/api/booking/cart", {
-      method: "DELETE",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        roomId: roomId,
-        checkIn: checkIn,
-        checkOut: checkOut,
-      }),
+  function removeFromCart(itemId, roomId, checkIn, checkOut) {
+    VaraApi.deleteGuestCartItem({
+      itemId: itemId || undefined,
+      roomId: roomId || undefined,
+      checkIn: checkIn || undefined,
+      checkOut: checkOut || undefined,
     })
-      .then(function (res) {
-        return res.json();
-      })
-      .then(function () {
-        return fetchCart().then(function () {
-          renderCartList();
-        });
-      })
-      .catch(function () {
-        fetchCart().then(renderCartList);
-      });
+      .then(function () { return fetchCart().then(renderCartList); })
+      .catch(function () { fetchCart().then(renderCartList); });
   }
 
-  function onProceedToCheckout() {
-    showStep("stepCheckout");
-  }
+  function onProceedToCheckout() { showStep("stepCheckout"); }
 
   function openTermsModal() {
     var modal = $("#termsModal");
@@ -224,18 +259,39 @@
     if (footerEl) footerEl.style.display = "none";
     if (emptyEl) {
       emptyEl.style.display = "block";
-      emptyEl.innerHTML =
-        "Please sign in to view your cart and proceed with booking.<br>" +
-        '<button type="button" class="btn btn--primary cart__sign-in-btn cursor-target" id="cartSignInBtn" style="margin-top: 0.75rem;">Sign In</button>';
+      emptyEl.innerHTML = "Please sign in on the home page to view your cart and proceed with booking.<br>" +
+        '<button type="button" class="btn btn--primary cart__sign-in-btn cursor-target" id="cartSignInBtn" style="margin-top: 0.75rem;">Go to Sign In</button>';
       var btn = document.getElementById("cartSignInBtn");
       if (btn) {
         btn.addEventListener("click", function () {
-          try {
-            sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, "cart");
-          } catch (_) {}
-          window.location.href = "/api/auth/google";
+          try { sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, "cart"); } catch (_) {}
+          window.location.href = "/#rooms";
         });
       }
+    }
+    var payableEl = $("#cartPayableSummary");
+    if (payableEl) {
+      payableEl.style.display = "none";
+      payableEl.innerHTML = "";
+    }
+    updateNavCartCount(0);
+  }
+
+  function showCartLoadError(message) {
+    var listEl = $("#cartList");
+    var emptyEl = $("#cartEmpty");
+    var footerEl = $("#cartFooter");
+    if (listEl) listEl.innerHTML = "";
+    if (footerEl) footerEl.style.display = "none";
+    if (emptyEl) {
+      emptyEl.style.display = "block";
+      emptyEl.innerHTML = (message || "Could not load cart right now.") +
+        '<br><a href="/#rooms">Go back to rooms</a>.';
+    }
+    var payableEl = $("#cartPayableSummary");
+    if (payableEl) {
+      payableEl.style.display = "none";
+      payableEl.innerHTML = "";
     }
     updateNavCartCount(0);
   }
@@ -244,15 +300,25 @@
     var navToggle = document.getElementById("navToggle");
     var navLinks = document.getElementById("navLinks");
     if (navToggle && navLinks) {
-      navToggle.addEventListener("click", function () {
-        navLinks.classList.toggle("open");
-      });
+      navToggle.addEventListener("click", function () { navLinks.classList.toggle("open"); });
     }
+
     $("#cartList").innerHTML = "";
     fetchCart().then(function (result) {
       if (result.unauthorized) {
         serverCart = [];
         showSignInRequired();
+        return;
+      }
+      if (!result.ok) {
+        var msg =
+          result.error && result.error.message
+            ? result.error.message
+            : "Could not load your cart from API.";
+        if (result.error && result.error.status === 404) {
+          msg = "Cart API endpoint is unavailable on configured backend. Check apiBaseUrl and guest routes.";
+        }
+        showCartLoadError(msg);
         return;
       }
       renderCartList();
@@ -292,148 +358,44 @@
     var termsAccept = $("#termsAccept");
     var termsProceedBtn = $("#termsProceedBtn");
     if (termsAccept && termsProceedBtn) {
-      termsAccept.addEventListener("change", function () {
-        termsProceedBtn.disabled = !termsAccept.checked;
-      });
+      termsAccept.addEventListener("change", function () { termsProceedBtn.disabled = !termsAccept.checked; });
     }
 
     if (termsProceedBtn) {
       termsProceedBtn.addEventListener("click", function () {
         if (!termsAccept || !termsAccept.checked) return;
-
         var name = $("#checkoutName").value.trim();
         var email = $("#checkoutEmail").value.trim();
         var phone = $("#checkoutPhone").value.trim();
-
+        var errEl = $("#checkoutError");
         termsProceedBtn.disabled = true;
 
-        var rooms = serverCart.map(function (r) {
-          return {
-            roomId: r.roomId,
-            checkIn: formatDate(r.checkIn),
-            checkOut: formatDate(r.checkOut),
-            adults: r.adults != null ? r.adults : 1,
-            children: r.children != null ? r.children : 0,
-          };
-        });
-
-        fetch("/api/booking/checkout", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name,
-            email: email,
-            phone: phone,
-            rooms: rooms,
-          }),
+        VaraApi.createBookingRequest({
+          name: name,
+          email: email,
+          phone: phone,
         })
-          .then(function (res) {
-            return res.json().then(function (data) {
-              return { status: res.status, data: data };
-            });
+          .then(function () {
+            closeTermsModal();
+            serverCart = [];
+            selectedPaymentPlan = null;
+            renderCartList();
+            updateNavCartCount(0);
+            showStep("stepRequestSuccess");
+            try {
+              sessionStorage.setItem("summer-green-open-bookings", "1");
+            } catch (_) {}
           })
-          .then(function (result) {
-            if (
-              result.status === 201 &&
-              result.data &&
-              result.data.data &&
-              result.data.data.razorpayOrderId &&
-              result.data.data.key
-            ) {
-              closeTermsModal();
-
-              if (!window.Razorpay) {
-                alert(
-                  "Razorpay checkout script not loaded. Please refresh the page and try again."
-                );
-                termsProceedBtn.disabled = false;
-                return;
-              }
-
-              var bookingData = result.data.data;
-
-              var options = {
-                key: bookingData.key,
-                amount: bookingData.totalAmount * 100, // paise
-                currency: "INR",
-                order_id: bookingData.razorpayOrderId,
-                name: "Summer Green",
-                description: "Room Booking",
-                prefill: {
-                  name: name,
-                  email: email,
-                  contact: phone,
-                },
-
-                // ✅ Called by Razorpay on successful payment
-                handler: function (response) {
-                  // Verify payment signature on backend before redirecting
-                  fetch("/api/payment/verify", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      razorpay_order_id: response.razorpay_order_id,
-                      razorpay_payment_id: response.razorpay_payment_id,
-                      razorpay_signature: response.razorpay_signature,
-                    }),
-                  })
-                    .then(function (res) {
-                      return res.json();
-                    })
-                    .then(function (data) {
-                      if (data.success) {
-                        // Clear cart then redirect to success page
-                        window.location.href = "/?payment=success";
-                      } else {
-                        alert(
-                          "Payment verification failed. Please contact support with your payment ID: " +
-                            response.razorpay_payment_id
-                        );
-                        termsProceedBtn.disabled = false;
-                      }
-                    })
-                    .catch(function () {
-                      alert(
-                        "Could not verify payment. Please contact support with your payment ID: " +
-                          response.razorpay_payment_id
-                      );
-                      termsProceedBtn.disabled = false;
-                    });
-                },
-
-                modal: {
-                  // User closed modal without paying — re-enable button
-                  ondismiss: function () {
-                    termsProceedBtn.disabled = false;
-                  },
-                },
-              };
-
-              var rzp = new window.Razorpay(options);
-
-              // Handle payment failure inside the modal (e.g. wrong card)
-              rzp.on("payment.failed", function (response) {
-                console.error("Payment failed:", response.error);
-                alert(
-                  "Payment failed: " +
-                    (response.error.description || "Please try again.")
-                );
-                termsProceedBtn.disabled = false;
-              });
-
-              rzp.open();
+          .catch(function (err) {
+            closeTermsModal();
+            if (errEl) {
+              errEl.textContent =
+                err && err.message
+                  ? err.message
+                  : "Could not submit booking request. Please try again.";
             } else {
-              alert(
-                result.data.message ||
-                  "Could not create payment order. Please try again."
-              );
-              termsProceedBtn.disabled = false;
+              alert(err && err.message ? err.message : "Could not submit booking request. Please try again.");
             }
-          })
-          .catch(function () {
-            alert("Something went wrong. Please try again.");
             termsProceedBtn.disabled = false;
           });
       });

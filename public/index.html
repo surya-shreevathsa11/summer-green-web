@@ -107,7 +107,7 @@
           </li>
         </ul>
         <a
-          href="/cart"
+          href="/cart.html"
           class="nav__cart"
           id="navCart"
           aria-label="Booking cart"
@@ -169,7 +169,7 @@
               </button>
             <div class="nav__profile-dropdown" id="navProfileDropdown">
               <a
-                href="/cart"
+                href="/cart.html"
                 class="nav__profile-item cursor-target"
                 id="navProfileBookings"
                 >My Bookings</a
@@ -193,25 +193,55 @@
         <div
           class="hero__slide is-active"
           style="
-            background-image: url(&quot;https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=3840&h=2160&q=80&quot;);
+            background-image: url(&quot;/img/summergreen-r1.jpeg&quot;);
           "
         ></div>
         <div
           class="hero__slide"
           style="
-            background-image: url(&quot;https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=3840&h=2160&q=80&quot;);
+            background-image: url(&quot;/img/summergreen-r2.jpeg&quot;);
           "
         ></div>
         <div
           class="hero__slide"
           style="
-            background-image: url(&quot;https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=3840&h=2160&q=80&quot;);
+            background-image: url(&quot;/img/summergreen-r3.jpeg&quot;);
           "
         ></div>
         <div
           class="hero__slide"
           style="
-            background-image: url(&quot;https://images.unsplash.com/photo-1445019980597-93fa8acb246c?auto=format&fit=crop&w=3840&h=2160&q=80&quot;);
+            background-image: url(&quot;/img/summergreen-r4.jpeg&quot;);
+          "
+        ></div>
+        <div
+          class="hero__slide"
+          style="
+            background-image: url(&quot;/img/summergreen-r5.jpeg&quot;);
+          "
+        ></div>
+        <div
+          class="hero__slide"
+          style="
+            background-image: url(&quot;/img/summergreen-r6.jpeg&quot;);
+          "
+        ></div>
+        <div
+          class="hero__slide"
+          style="
+            background-image: url(&quot;/img/summergreen-r7.jpeg&quot;);
+          "
+        ></div>
+        <div
+          class="hero__slide"
+          style="
+            background-image: url(&quot;/img/summergreen-r8.jpeg&quot;);
+          "
+        ></div>
+        <div
+          class="hero__slide"
+          style="
+            background-image: url(&quot;/img/summergreen-r9.jpeg&quot;);
           "
         ></div>
       </div>
@@ -303,21 +333,16 @@
           <p class="section__subtitle" data-reveal="fade-up">Visual Journey</p>
           <h2 class="section__title" data-reveal="clip">Gallery</h2>
           <div class="divider" data-reveal="flow" data-reveal-delay="80"></div>
-          <div
-            class="gallery__filters"
-            data-reveal="flow"
-            data-reveal-delay="120"
-          >
-            <button class="gallery__filter active" data-filter="all">
-              All
+          <div class="gallery__carousel">
+            <button
+              type="button"
+              class="gallery__nav gallery__nav--prev"
+              id="galleryPrevBtn"
+              aria-label="Scroll gallery left"
+            >
+              &#10094;
             </button>
-            <button class="gallery__filter" data-filter="rooms">Rooms</button>
-            <button class="gallery__filter" data-filter="exterior">
-              Exterior
-            </button>
-            <button class="gallery__filter" data-filter="dining">Dining</button>
-          </div>
-          <div class="gallery__grid" id="galleryGrid">
+            <div class="gallery__grid" id="galleryGrid">
             <div
               class="gallery__item"
               data-category="exterior"
@@ -396,6 +421,15 @@
               />
               <div class="gallery__label">Wine Cellar</div>
             </div>
+            </div>
+            <button
+              type="button"
+              class="gallery__nav gallery__nav--next"
+              id="galleryNextBtn"
+              aria-label="Scroll gallery right"
+            >
+              &#10095;
+            </button>
           </div>
         </div>
       </section>
@@ -534,19 +568,20 @@
     <footer class="footer">
       <div class="footer__wrap">
         <a
-          href="https://www.instagram.com/vara_.2026?igsh=OHJkNWVxZjUzdDRq&utm_source=qr"
+          href="https://www.varalabs.in/"
           target="_blank"
-          rel="noopener"
+          rel="noopener noreferrer"
           class="footer__vara"
-          aria-label="VARA on Instagram"
+          aria-label="Website by Vara"
         >
           <img
             src="/img/vara%20logo%20(green).jpeg"
-            alt="VARA"
+            alt=""
             class="footer__vara-img"
             width="48"
             height="48"
           />
+          <span class="footer__vara-text">Website by Vara</span>
         </a>
         <div class="footer__center">
           <div class="footer__brand">
@@ -715,7 +750,7 @@
         <button class="modal__close" data-close aria-label="Close">&times;</button>
         <h3 class="modal__title">My Bookings</h3>
         <div class="my-bookings__list" id="myBookingsList"></div>
-        <p class="my-bookings__empty" id="myBookingsEmpty" style="display: none;">No upcoming bookings.</p>
+        <p class="my-bookings__empty" id="myBookingsEmpty" style="display: none;">No bookings yet.</p>
         <p class="my-bookings__error" id="myBookingsError" style="display: none;"></p>
       </div>
     </div>
@@ -747,7 +782,7 @@
       <div class="modal__overlay"></div>
       <div class="modal__content">
         <button class="modal__close" data-close>&times;</button>
-        <h3>Welcome</h3>
+        <h3>Guest Sign In</h3>
         <div class="divider"></div>
         <p
           style="
@@ -757,38 +792,39 @@
             font-size: 0.9rem;
           "
         >
-          Sign in to book a room
+          Enter your email and verify with PIN to continue booking.
         </p>
-        <button class="btn btn--google" id="googleSignInBtn">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 48 48"
-            style="margin-right: 0.6rem; flex-shrink: 0"
-          >
-            <path
-              fill="#EA4335"
-              d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.05 17.74 9.5 24 9.5z"
-            />
-            <path
-              fill="#4285F4"
-              d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-            />
-            <path
-              fill="#34A853"
-              d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.35-8.16 2.35-6.26 0-11.57-3.55-13.46-8.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-            />
-            <path fill="none" d="M0 0h48v48H0z" />
-          </svg>
-          Continue with Google
-        </button>
+        <form id="guestAuthRequestForm" class="form form--stacked">
+          <div class="form__group">
+            <label for="guestAuthName">Full name</label>
+            <input id="guestAuthName" type="text" placeholder="Your name" required />
+          </div>
+          <div class="form__group">
+            <label for="guestAuthContact">Email</label>
+            <input id="guestAuthContact" type="email" placeholder="you@example.com" required />
+          </div>
+          <p class="form__error" id="guestAuthError"></p>
+          <button class="btn btn--primary btn--full" id="guestAuthRequestBtn" type="submit">Send PIN</button>
+        </form>
+        <form id="guestAuthVerifyForm" class="form form--stacked" style="display: none; margin-top: 1rem;">
+          <div class="form__group">
+            <label for="guestAuthPin">Enter PIN</label>
+            <input id="guestAuthPin" type="text" inputmode="numeric" pattern="[0-9]*" required />
+          </div>
+          <p class="form__error" id="guestAuthVerifyError"></p>
+          <button class="btn btn--primary btn--full" id="guestAuthVerifyBtn" type="submit">Verify PIN</button>
+        </form>
       </div>
     </div>
 
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script>
+      window.__VARA_CONFIG = {
+        apiBaseUrl: "https://api.varalabs.in",
+        propertySlug: "summergreen"
+      };
+    </script>
+    <script src="/js/api/varaClient.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/animations.js"></script>
   </body>
